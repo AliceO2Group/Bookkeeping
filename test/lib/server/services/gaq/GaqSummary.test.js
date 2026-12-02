@@ -328,4 +328,92 @@ module.exports = () => {
             await expectNotInvalidated(idleRunNumber);
         });
     });
+
+    describe('GaqSummaryRepository.invalidateMany', () => {
+        /**
+         * Run an action while recording the calls to `bulkCreate` and `upsert`, which are the ways to write GAQ summaries
+         *
+         * @param {function(): Promise<*>} action the action to run
+         * @return {Promise<{ bulkCreateCalls: Array[], upsertCalls: number }>} the recorded calls
+         */
+        const recordWrites = async (action) => {
+            const { model } = GaqSummaryRepository;
+            const originalBulkCreate = model.bulkCreate;
+            const originalUpsert = model.upsert;
+            const bulkCreateCalls = [];
+            let upsertCalls = 0;
+            model.bulkCreate = function (...args) {
+                bulkCreateCalls.push(args);
+                return originalBulkCreate.apply(this, args);
+            };
+            model.upsert = function (...args) {
+                upsertCalls++;
+                return originalUpsert.apply(this, args);
+            };
+            try {
+                await action();
+            } finally {
+                model.bulkCreate = originalBulkCreate;
+                model.upsert = originalUpsert;
+            }
+            return { bulkCreateCalls, upsertCalls };
+        };
+
+        it('should invalidate existing summaries and create missing ones', async () => {
+            await GaqSummaryRepository.removeAll({ where: { dataPassId, runNumber: idleRunNumber } });
+            expect(await getSummary(idleRunNumber)).to.be.null;
+
+            await GaqSummaryRepository.invalidateMany([
+                { dataPassId, runNumber },
+                { dataPassId, runNumber: idleRunNumber },
+            ]);
+
+            await expectInvalidated(runNumber);
+            await expectInvalidated(idleRunNumber);
+        });
+
+        it('should invalidate all summaries with the same timestamp, and keep the other values of existing summaries', async () => {
+            await GaqSummaryRepository.updateAll({ badRunCoverage: 0.25, notComputable: false }, { where: { dataPassId, runNumber } });
+
+            await GaqSummaryRepository.invalidateMany([
+                { dataPassId, runNumber },
+                { dataPassId, runNumber: idleRunNumber },
+            ]);
+
+            const summary = await getSummary(runNumber);
+            const idleSummary = await getSummary(idleRunNumber);
+            expect(summary.invalidatedAt.getTime()).to.equal(idleSummary.invalidatedAt.getTime());
+            expect(summary.badRunCoverage).to.equal(0.25);
+        });
+
+        it('should write all summaries with only one statement, in a deterministic order, ignoring duplicates', async () => {
+            const { bulkCreateCalls, upsertCalls } = await recordWrites(() => GaqSummaryRepository.invalidateMany([
+                { dataPassId, runNumber: idleRunNumber },
+                { dataPassId, runNumber },
+                { dataPassId, runNumber: idleRunNumber },
+            ]));
+
+            expect(upsertCalls).to.equal(0);
+            expect(bulkCreateCalls).to.lengthOf(1);
+
+            const [[rows, options]] = bulkCreateCalls;
+            expect(rows.map(({ dataPassId, runNumber }) => ({ dataPassId, runNumber }))).to.eql([
+                { dataPassId, runNumber },
+                { dataPassId, runNumber: idleRunNumber },
+            ]);
+            expect(options.updateOnDuplicate).to.include('invalidatedAt');
+
+            await expectInvalidated(runNumber);
+            await expectInvalidated(idleRunNumber);
+        });
+
+        it('should do nothing when there is nothing to invalidate', async () => {
+            const { bulkCreateCalls, upsertCalls } = await recordWrites(() => GaqSummaryRepository.invalidateMany([]));
+
+            expect(bulkCreateCalls).to.lengthOf(0);
+            expect(upsertCalls).to.equal(0);
+            await expectNotInvalidated(runNumber);
+            await expectNotInvalidated(idleRunNumber);
+        });
+    });
 };
