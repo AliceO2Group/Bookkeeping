@@ -189,13 +189,20 @@ module.exports = () => {
     });
 
     it('reports an answer with a status the generator does not use as a generation service failure', async () => {
-        generationResponse = {
-            status: 500,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ detail: 'Internal Server Error' }),
-        };
+        generationResponse = { status: 500, headers: { 'Content-Type': 'text/plain' }, body: 'Internal Server Error' };
         const response = await generate(PRESENTATION);
         expect(response.status).to.equal(502);
         expect(response.body.errors).to.eql([GENERATION_FAILED]);
+    });
+
+    it('passes on the sentence of an answer with a status the generator does not use', async () => {
+        generationResponse = {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ detail: 'The presentation could not be made.' }),
+        };
+        const response = await generate(PRESENTATION);
+        expect(response.status).to.equal(502);
+        expect(response.body.errors).to.eql([{ ...GENERATION_FAILED, detail: 'The presentation could not be made.' }]);
     });
 };
