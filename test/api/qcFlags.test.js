@@ -1104,13 +1104,29 @@ module.exports = () => {
             ]);
         });
 
-        it('should successfully delete all QC flags for a given data pass', async () => {
+        it('should successfully delete all QC flags for a given data pass, counting only flags which were not already deleted', async () => {
             const dataPassId = 1;
+            const countNotDeletedFlags = () => QcFlagRepository.count({
+                where: { deleted: false },
+                include: { association: 'dataPasses', required: true, where: { id: dataPassId } },
+            });
+
+            const notDeletedFlagsCount = await countNotDeletedFlags();
+            expect(notDeletedFlagsCount).to.be.greaterThan(0);
+
             const response = await request(server)
                 .delete(`/api/qcFlags/perDataPass?dataPassId=${dataPassId}&token=${BkpRoles.DPG_ASYNC_QC_ADMIN}`);
 
             expect(response.status).to.be.equal(200);
-            expect(response.body.data.deletedCount).to.equal(10); // 9 from seeders, 2 created in POST requests previously in this test, 1 already soft-deleted
+            expect(response.body.data.deletedCount).to.equal(notDeletedFlagsCount);
+            expect(await countNotDeletedFlags()).to.equal(0);
+
+            // Flags are already deleted, so there is nothing left to delete
+            const secondResponse = await request(server)
+                .delete(`/api/qcFlags/perDataPass?dataPassId=${dataPassId}&token=${BkpRoles.DPG_ASYNC_QC_ADMIN}`);
+
+            expect(secondResponse.status).to.be.equal(200);
+            expect(secondResponse.body.data.deletedCount).to.equal(0);
         });
     });
 
