@@ -249,6 +249,15 @@ module.exports = () => {
         });
     }
 
+    it('requests the period in Geneva time when the browser\'s clocks skip the hour that is picked', async () => {
+        // The clocks in New York go forward from 02:00 to 03:00 on 8 March 2026, while Geneva is one hour ahead of UTC
+        await preparePresentation('2026-03-08T02:30', '2026-03-08T03:30');
+        const request = await startGeneration();
+        expect(JSON.parse(await request.fetchPostData())).to.include({ from: Date.UTC(2026, 2, 8, 1, 30), to: Date.UTC(2026, 2, 8, 2, 30) });
+        await request.respond({ status: 503, contentType: 'application/json', body: JSON.stringify({ errors: [] }) });
+        await page.waitForSelector(`${GENERATE_BUTTON}:enabled`);
+    });
+
     it('discards a finished presentation when another period is chosen', async () => {
         await preparePresentation();
         const request = await startGeneration();
