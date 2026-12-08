@@ -12,7 +12,9 @@
  */
 
 const NavBarSuite = require('./navBar.test.js');
+const ExperimentalFeaturesSuite = require('./experimentalFeatures.test.js');
 
 module.exports = () => {
     describe('Navigation bar', NavBarSuite);
+    describe('Experimental features', ExperimentalFeaturesSuite);
 };

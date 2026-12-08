@@ -76,7 +76,7 @@ module.exports = () => {
     it('Should show no fields when having no admin roles', async () => {
         await goToPage(page, 'tag-create');
         await pressElement(page, 'div[title="User Actions"]');
-        const popoverSelector = await getPopoverSelector(await page.$('.dropdown-menu .popover-trigger'));
+        const popoverSelector = await getPopoverSelector(await page.$('.dropdown-menu .popover-trigger:has(.dropdown-trigger)'));
         await pressElement(page, `${popoverSelector} .dropdown-option`, true);
 
         await page.waitForSelector('#mattermost', { hidden: true, timeout: 250 });
