@@ -32,6 +32,9 @@ The following configuration items can be set using environment variables, note t
 
 ## Presentations
 
+> [!NOTE]
+> The Presentations page is an experimental feature. It is in the navigation only after a user turns it on in their own browser: in the account menu, under **Experimental features**, select **Presentations**.
+
 | Variable name | Description | Default value |
 |---------------|-------------|---------------|
 | `ALICE_INSIGHTS_URL` | The HTTP(S) origin of the ALICE Insights generation service, reachable from the Bookkeeping backend. Bookkeeping sends generation requests to `/presentations` on this origin. | Unset |

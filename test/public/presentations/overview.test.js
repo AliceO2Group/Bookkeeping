@@ -55,6 +55,8 @@ module.exports = () => {
                 return request.continue();
             }
         });
+        // The page is an experimental feature, see lib/public/utilities/experimentalFeatures.js. Remove this line when the experiment ends.
+        await page.evaluateOnNewDocument(() => localStorage.setItem('experimentalFeatures', JSON.stringify(['presentations'])));
     });
 
     after(async () => {
