@@ -42,10 +42,18 @@ module.exports = () => {
         await defaultAfter(page, browser);
     });
 
-    const setPresentationsFeature = (enabled) => page.evaluate(
-        (names) => localStorage.setItem('experimentalFeatures', JSON.stringify(names)),
-        enabled ? ['presentations'] : [],
+    /**
+     * Stores a choice in the browser, as the given person made it
+     * @param {number} personId the person who made the choice, 0 for the person the tests sign in as
+     * @param {string[]} names the names of the features turned on
+     * @return {Promise<void>} resolves once the choice is stored
+     */
+    const storeChoice = (personId, names) => page.evaluate(
+        (choice) => localStorage.setItem('experimentalFeatures', JSON.stringify(choice)),
+        { personId, names },
     );
+
+    const setPresentationsFeature = (enabled) => storeChoice(0, enabled ? ['presentations'] : []);
 
     it('offers the Presentations page as an experimental feature that is off until the user turns it on', async () => {
         await setPresentationsFeature(false);
@@ -131,6 +139,23 @@ module.exports = () => {
         await page.waitForFunction(() => new URL(location.href).searchParams.get('page') === 'home');
         await page.waitForSelector('#presentations-page', { hidden: true });
         expect(await page.evaluate(() => history.length)).to.equal(historyLength);
+    });
+
+    it('turns every experimental feature off when someone else signs in on the browser', async () => {
+        await storeChoice(1, ['presentations']);
+        await goToPage(page, 'home');
+        expect(await page.$('#presentations')).to.be.null;
+        await pressElement(page, ACCOUNT_MENU);
+        await page.waitForSelector(`${PRESENTATIONS_CHECKBOX}:not(:checked)`);
+        expect(await page.evaluate(() => localStorage.getItem('experimentalFeatures'))).to.be.null;
+    });
+
+    it('drops the names of ended experiments from the stored choice when Bookkeeping loads', async () => {
+        await storeChoice(0, ['ended-experiment', 'presentations']);
+        await goToPage(page, 'home');
+        await page.waitForSelector('#presentations');
+        expect(JSON.parse(await page.evaluate(() => localStorage.getItem('experimentalFeatures'))))
+            .to.deep.equal({ personId: 0, names: ['presentations'] });
     });
 
     it('follows a choice made in another tab', async () => {
