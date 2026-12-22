@@ -48,10 +48,14 @@ jobs:
         node-version: '22.x'
         registry-url: 'https://registry.npmjs.org'
     - name: Install production dependencies
-      run: npm install --only=production
+      run: npm ci --omit=dev --ignore-scripts
     - name: Create package tarball
       run: echo "tgz_name=$(npm pack)" >> $GITHUB_OUTPUT
       id: tgz
+    - name: Verify the tarball installs without access to the npm registry
+      env:
+        TARBALL: ${{ steps.tgz.outputs.tgz_name }}
+      run: .github/scripts/verify-offline-install.sh "$TARBALL"
     - name: Upload tarball to release assets via GH CLI
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
