@@ -106,3 +106,17 @@ jobs:
         run: npm ci
       - name: Running linter
         run: npm run lint
+
+  self-contained-package:
+    name: Package of Bookkeeping installs without the npm registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup NodeJS
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: .github/scripts/verify-offline-install.sh .
