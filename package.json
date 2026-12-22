@@ -68,19 +68,5 @@
     "sinon": "22.1.0",
     "supertest": "7.3.0"
   },
-  "bundleDependencies": [
-    "@aliceo2/web-ui",
-    "@grpc/grpc-js",
-    "@grpc/proto-loader",
-    "cls-hooked",
-    "d3",
-    "deepmerge",
-    "joi",
-    "kafkajs",
-    "mariadb",
-    "multer",
-    "node-fetch",
-    "sequelize",
-    "umzug"
-  ]
+  "bundleDependencies": true
 }
